@@ -17,6 +17,10 @@ export type Photo = {
   src: string;
   w: number;
   h: number;
+  /** Versão média para ampliar, quando o original é pesado. */
+  large?: string;
+  /** Peso do original, quando conhecido. */
+  bytes?: number;
 };
 
 export type ScanResult = { url: string; title: string; images: FoundImage[]; pages: string[]; thin?: boolean; albums?: Album[]; more?: boolean };
@@ -56,8 +60,18 @@ export async function scan(url: string, signal?: AbortSignal, mode: 'scan' | 're
   return data;
 }
 
-export const proxied = (p: Pick<Photo, 'url' | 'page'>) =>
-  `/api/image?u=${encodeURIComponent(p.url)}&r=${encodeURIComponent(p.page)}`;
+export const proxied = (p: Pick<Photo, 'url' | 'page'>, size?: 480 | 1600) =>
+  `/api/image?u=${encodeURIComponent(p.url)}&r=${encodeURIComponent(p.page)}${size ? `&t=${size}` : ''}`;
+
+/** Miniatura feita no servidor: evita baixar o original inteiro só para mostrar. */
+async function light(p: Pick<Photo, 'url' | 'page'>): Promise<Partial<Photo>> {
+  const src = proxied(p, 480);
+  const res = await fetch(src, { signal: AbortSignal.timeout(45_000) });
+  const w = Number(res.headers.get('x-width'));
+  if (!res.ok || !w) throw new Error('sem miniatura');
+  await res.arrayBuffer();
+  return { status: 'ok', url: p.url, src, large: proxied(p, 1600), w, h: Number(res.headers.get('x-height')), bytes: Number(res.headers.get('x-bytes')) };
+}
 
 export function makePhoto(img: FoundImage, page: string, n: number, album?: { id: string; title: string; pos: number }): Photo {
   let path = new URL(img.url).pathname;
@@ -76,10 +90,19 @@ export function makePhoto(img: FoundImage, page: string, n: number, album?: { id
 
 /** Descobre o tamanho real e se a imagem abre direto ou só passando pelo servidor. */
 export async function measure(p: Photo): Promise<Partial<Photo>> {
+  // Fotos de álbum costumam vir direto da câmera, com vários MB.
+  if (p.album) {
+    try {
+      return await light(p);
+    } catch {}
+  }
   const attempt = (src: string) =>
     new Promise<Partial<Photo>>((resolve, reject) => {
       const img = new Image();
-      const timer = setTimeout(() => finish(reject), 20_000);
+      const timer = setTimeout(() => {
+        finish(reject);
+        img.src = '';
+      }, 8_000);
       const finish = (fn: (v: Partial<Photo>) => void) => {
         clearTimeout(timer);
         img.onload = img.onerror = null;
@@ -95,11 +118,17 @@ export async function measure(p: Photo): Promise<Partial<Photo>> {
   for (const url of p.fallback ? [p.url, p.fallback] : [p.url]) {
     // Página https não carrega imagem http: vai direto pelo servidor.
     const mixed = location.protocol === 'https:' && url.startsWith('http:');
-    for (const src of [...(mixed ? [] : [url]), proxied({ url, page: p.page })]) {
+    if (!mixed) {
       try {
-        return { ...(await attempt(src)), url };
+        return { ...(await attempt(url)), url };
       } catch {}
     }
+    try {
+      return await light({ url, page: p.page });
+    } catch {}
+    try {
+      return { ...(await attempt(proxied({ url, page: p.page }))), url };
+    } catch {}
   }
   return { status: 'fail' };
 }

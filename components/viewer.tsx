@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import type { Photo } from '@/lib/photos';
+import { formatBytes, type Photo } from '@/lib/photos';
 import { Icon, Ring } from './icons';
 
 type Props = {
@@ -43,7 +43,7 @@ export function Viewer({ photos, openId, selected, busy, onOpen, onMark, onDownl
       if (index < 0 || !n) continue;
       const img = new Image();
       img.referrerPolicy = 'no-referrer';
-      img.src = n.src;
+      img.src = n.large ?? n.src;
     }
   }, [photos, index]);
 
@@ -84,7 +84,7 @@ export function Viewer({ photos, openId, selected, busy, onOpen, onMark, onDownl
           >
             <span className="photo" key={p.id} data-marked={marked || undefined}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={p.src} width={p.w || undefined} height={p.h || undefined} alt={p.alt || p.name} referrerPolicy="no-referrer" onClick={() => onMark([p.id], !marked)} />
+              <img src={p.large ?? p.src} style={p.large ? { background: `url("${p.src}") center / 100% 100%` } : undefined} width={p.w || undefined} height={p.h || undefined} alt={p.alt || p.name} referrerPolicy="no-referrer" onClick={() => onMark([p.id], !marked)} />
               {marked && <Ring seed={p.n} />}
             </span>
           </div>
@@ -93,7 +93,7 @@ export function Viewer({ photos, openId, selected, busy, onOpen, onMark, onDownl
           <div className="v-bottom">
             <div className="v-info">
               <b>{p.alt || p.name}</b>
-              <span>{p.w} × {p.h} px{p.ext && `, ${p.ext.toUpperCase()}`}</span>
+              <span>{p.w} × {p.h} px{p.ext && `, ${p.ext.toUpperCase()}`}{p.bytes ? `, ${formatBytes(p.bytes)}` : ''}</span>
             </div>
             <div className="v-actions">
               <button

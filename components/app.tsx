@@ -576,7 +576,7 @@ export function App() {
         <>
           <div className="tools">
             <div className="tabs" role="group" aria-label="Mostrar">
-              {(Object.keys(inView) as View[]).map((v) => (counts[v] > 0 || v === activeView) && (
+              {(Object.keys(inView) as View[]).map((v) => (v === activeView || (counts[v] > 0 && !(v === 'tudo' && counts.tudo === counts.fotos))) && (
                 <button key={v} type="button" aria-pressed={v === activeView} onClick={() => setView(v)}>
                   {viewNames[v]} <b>{counts[v]}</b>
                 </button>

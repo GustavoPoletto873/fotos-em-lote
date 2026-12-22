@@ -22,6 +22,8 @@ type Props = {
 export function Dock(props: Props) {
   const { targets, marked, progress, result, format, delivery } = props;
   const n = targets.length;
+  const weight = targets.reduce((sum, p) => sum + (p.bytes ?? 0), 0);
+  const size = weight > 5_000_000 ? `, cerca de ${formatBytes(weight)}` : '';
 
   if (progress) {
     const pct = progress.done / progress.total;
@@ -56,8 +58,8 @@ export function Dock(props: Props) {
       <div className="dock-say">
         <b>{marked ? plural(marked, 'foto marcada', 'fotos marcadas') : 'Nenhuma marcada'}</b>
         {marked
-          ? <button type="button" className="link" onClick={props.onClear}>Desmarcar</button>
-          : <span>Clique nas fotos para escolher</span>}
+          ? <span><button type="button" className="link" onClick={props.onClear}>Desmarcar</button>{size}</span>
+          : <span>Clique nas fotos para escolher{size && ` (todas: ${formatBytes(weight)})`}</span>}
       </div>
       <div className="dock-opts">
         <label>

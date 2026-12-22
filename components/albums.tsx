@@ -33,12 +33,12 @@ export function Albums({ albums, loose, page, marked, onOpen }: Props) {
                 <span className="album-cover">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={a.cover} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"
+                    src={proxied({ url: a.cover, page }, 480)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"
                     onError={(e) => {
                       const img = e.currentTarget;
                       if (!img.dataset.retry) {
                         img.dataset.retry = '1';
-                        img.src = proxied({ url: a.cover, page });
+                        img.src = a.cover;
                       } else img.style.visibility = 'hidden';
                     }}
                   />

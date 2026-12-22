@@ -1,8 +1,11 @@
-import { isForeignRequest, safeFetch, toUserError, UserError } from '@/lib/safe-fetch';
+import sharp from 'sharp';
+import { isForeignRequest, readCapped, safeFetch, toUserError, UserError } from '@/lib/safe-fetch';
 
 export const maxDuration = 120;
 
 const MAX_BYTES = 80_000_000;
+/** Larguras aceitas para a versão leve: miniatura e ampliação. */
+const THUMBS = new Set(['480', '1600']);
 const BY_EXT: Record<string, string> = {
   jpg: 'image/jpeg', jpeg: 'image/jpeg', jfif: 'image/jpeg', png: 'image/png', webp: 'image/webp', avif: 'image/avif',
   gif: 'image/gif', svg: 'image/svg+xml', bmp: 'image/bmp', ico: 'image/x-icon', tif: 'image/tiff', tiff: 'image/tiff',
@@ -30,6 +33,12 @@ export async function GET(req: Request) {
       throw new UserError('noimage', 'Essa imagem não está disponível.', 502);
     }
 
+    const thumb = params.get('t');
+    if (thumb && THUMBS.has(thumb) && type !== 'image/svg+xml') {
+      const original = await readCapped(res, MAX_BYTES);
+      return await lighter(original, type, Number(thumb));
+    }
+
     let total = 0;
     const limiter = new TransformStream<Uint8Array, Uint8Array>({
       transform(chunk, ctrl) {
@@ -51,5 +60,29 @@ export async function GET(req: Request) {
   } catch (err) {
     const e = toUserError(err);
     return Response.json({ error: e.message, code: e.code }, { status: e.status });
+  }
+}
+
+/** Versão reduzida, com as medidas e o peso do original nos cabeçalhos. */
+async function lighter(original: Uint8Array, type: string, size: number) {
+  const headers = {
+    'cache-control': 'public, max-age=86400, s-maxage=86400',
+    'content-security-policy': "default-src 'none'; sandbox",
+    'x-content-type-options': 'nosniff',
+    'x-bytes': String(original.byteLength),
+  };
+  try {
+    const { autoOrient } = await sharp(original).metadata();
+    const small = await sharp(original)
+      .autoOrient()
+      .resize({ width: size, height: size, fit: 'inside', withoutEnlargement: true })
+      .webp({ quality: 76, effort: 2 })
+      .toBuffer();
+    return new Response(new Uint8Array(small), {
+      headers: { ...headers, 'content-type': 'image/webp', 'x-width': String(autoOrient.width), 'x-height': String(autoOrient.height) },
+    });
+  } catch {
+    // Formato que não dá para reduzir segue como veio.
+    return new Response(new Uint8Array(original), { headers: { ...headers, 'content-type': type } });
   }
 }
