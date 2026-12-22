@@ -12,6 +12,32 @@ const BUDGET = 35_000;
 const ROUNDS = { quick: 2, full: 12 };
 const MAX_REQUESTS = 500;
 
+/** Descompactado uma vez por servidor: duas extrações juntas corrompem a partida do navegador. */
+let unpacked: Promise<{ args: string[]; path: string }> | null = null;
+function unpack() {
+  unpacked ??= import('@sparticuz/chromium')
+    .then(async ({ default: pack }) => ({ args: pack.args, path: await pack.executablePath() }))
+    .catch((err) => {
+      unpacked = null;
+      throw err;
+    });
+  return unpacked;
+}
+
+/** O mesmo servidor atende vários pedidos; mais de dois navegadores juntos esgotariam a memória. */
+const MAX_BROWSERS = 2;
+let active = 0;
+const queue: (() => void)[] = [];
+async function takeSlot() {
+  if (active < MAX_BROWSERS) active++;
+  else await new Promise<void>((go) => queue.push(go));
+}
+function freeSlot() {
+  const next = queue.shift();
+  if (next) next();
+  else active--;
+}
+
 async function launch(): Promise<Browser> {
   // O navegador não acessa a rede: o proxy não existe, e cada pedido é respondido por safeFetch,
   // que só alcança endereços públicos.
@@ -21,8 +47,8 @@ async function launch(): Promise<Browser> {
     '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
   ];
   if (process.env.VERCEL) {
-    const { default: pack } = await import('@sparticuz/chromium');
-    return chromium.launch({ args: [...pack.args, ...offline], executablePath: await pack.executablePath(), headless: true });
+    const { args, path } = await unpack();
+    return chromium.launch({ args: [...args, ...offline], executablePath: path, headless: true });
   }
   const local = [
     'C:/Program Files/Google/Chrome/Application/chrome.exe',
@@ -36,6 +62,16 @@ export type Rendered = { url: string; title: string; images: { url: string; alt:
 
 /** Abre a página num navegador, para sites que se montam com JavaScript. */
 export async function render(target: string, full: boolean, signal: AbortSignal): Promise<Rendered> {
+  await takeSlot();
+  try {
+    signal.throwIfAborted();
+    return await read(target, full, signal);
+  } finally {
+    freeSlot();
+  }
+}
+
+async function read(target: string, full: boolean, signal: AbortSignal): Promise<Rendered> {
   const deadline = Date.now() + BUDGET;
   const browser = await launch();
   const close = () => void browser.close().catch(() => {});
