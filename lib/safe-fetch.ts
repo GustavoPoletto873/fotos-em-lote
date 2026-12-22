@@ -68,9 +68,10 @@ const UA =
 
 export async function safeFetch(
   raw: string,
-  opts: { accept: string; referer?: string; signal: AbortSignal },
+  opts: { accept: string; referer?: string; signal: AbortSignal; method?: string; body?: Uint8Array; headers?: Record<string, string> },
 ): Promise<{ res: Response; url: URL }> {
   let url = parsePublicUrl(raw);
+  let { method = 'GET', body } = opts;
   for (let hop = 0; hop < 6; hop++) {
     let res: Response;
     try {
@@ -78,11 +79,14 @@ export async function safeFetch(
         dispatcher,
         redirect: 'manual',
         signal: opts.signal,
+        method,
+        body,
         headers: {
           'user-agent': UA,
           accept: opts.accept,
           'accept-language': 'pt-BR,pt;q=0.9,en;q=0.8',
           ...(opts.referer ? { referer: opts.referer } : {}),
+          ...opts.headers,
         },
       });
     } catch (err) {
@@ -91,7 +95,13 @@ export async function safeFetch(
     const location = res.headers.get('location');
     if (res.status >= 300 && res.status < 400 && location) {
       await res.body?.cancel().catch(() => {});
-      url = parsePublicUrl(new URL(location, url).href);
+      const next = parsePublicUrl(new URL(location, url).href);
+      if (next.origin !== url.origin && opts.headers) {
+        const { cookie, authorization, ...rest } = opts.headers;
+        opts = { ...opts, headers: rest };
+      }
+      if (res.status < 307 && method !== 'HEAD') [method, body] = ['GET', undefined];
+      url = next;
       continue;
     }
     return { res, url };

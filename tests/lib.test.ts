@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { findAlbums } from '../lib/albums.ts';
 import { addCssImages, extract, ImageSet, parseSrcset } from '../lib/extract.ts';
 import { isPublicIp, parsePublicUrl } from '../lib/safe-fetch.ts';
 
@@ -52,4 +53,21 @@ test('página de wiki não vira foto e miniatura fica de reserva', () => {
 });
 test('recortes do mesmo original (thumbor) viram um', () => {
   assert.deepEqual(urls('<img src="https://t.com/a=/300x200/https://i.com/x/f.jpg"><img src="https://t.com/b=/0x0:900x900/1080x608/https://i.com/x/f.jpg"><img src="https://t.com/c=/300x200/https://i.com/x/g.jpg">'), ['https://t.com/b=/0x0:900x900/1080x608/https://i.com/x/f.jpg', 'https://t.com/c=/300x200/https://i.com/x/g.jpg']);
+});
+
+test('álbuns vindos em JSON', () => {
+  const json = { items: [
+    { id: 7, title: 'Festa <b>2026</b>', img: 'https://c.com/capa.jpg', gallery: [{ id: 1, thumb: '/t1.jpg', file: 'https://c.com/files%2F%2Fa.jpeg' }, { id: 2, file: 'https://c.com/b.jpeg' }] },
+    { id: 8, title: 'Uma foto só', img: 'https://c.com/x.jpg', gallery: [{ file: 'https://c.com/y.jpg' }] },
+  ], title: 'Lista' };
+  const albums = findAlbums(json, page);
+  assert.equal(albums.length, 1);
+  assert.equal(albums[0].id, '7');
+  assert.equal(albums[0].title, 'Festa 2026');
+  assert.equal(albums[0].cover, 'https://c.com/capa.jpg');
+  assert.deepEqual(albums[0].images.map((i) => i.url), ['https://c.com/files%2F%2Fa.jpeg', 'https://c.com/b.jpeg']);
+});
+test('reconhece página montada por JavaScript', () => {
+  assert.equal(extract('<body><div id="root"></div><script src="/a.js"></script></body>', page).thin, true);
+  assert.equal(extract('<body><p>' + 'texto '.repeat(80) + '</p><script src="/a.js"></script></body>', page).thin, false);
 });

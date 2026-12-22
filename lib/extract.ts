@@ -2,9 +2,9 @@ import * as cheerio from 'cheerio';
 import { embeddedUrl, PATH_SIZE, PX_SIZE, variantKey } from './variant.ts';
 
 export type FoundImage = { url: string; alt: string; fallback?: string };
-export type Extracted = { title: string; images: FoundImage[]; pages: string[]; stylesheets: string[] };
+export type Extracted = { title: string; images: FoundImage[]; pages: string[]; stylesheets: string[]; thin: boolean };
 
-const IMG_EXT = /\.(?:jpe?g|jfif|png|webp|avif|gif|svg|bmp|ico|tiff?)$/i;
+export const IMG_EXT = /\.(?:jpe?g|jfif|png|webp|avif|gif|svg|bmp|ico|tiff?)$/i;
 const MAX_IMAGES = 1500;
 
 export function resolveUrl(raw: string | undefined, base: string): string | null {
@@ -168,7 +168,12 @@ export function extract(html: string, pageUrl: string, set = new ImageSet()): Ex
   const title = ($('meta[property="og:site_name"]').attr('content') || $('title').first().text() || here.hostname)
     .replace(/\s+/g, ' ').trim().slice(0, 120);
 
-  return { title, images: set.list(), pages: [...pages], stylesheets: [...new Set(stylesheets)] };
+  // Quase nenhum texto no HTML: a página é montada por JavaScript.
+  const body = $('body').clone();
+  body.find('script, style, noscript, template').remove();
+  const thin = body.text().replace(/\s+/g, ' ').trim().length < 300 && $('script').length > 0;
+
+  return { title, images: set.list(), pages: [...pages], stylesheets: [...new Set(stylesheets)], thin };
 }
 
 function decodeSafe(s: string) {

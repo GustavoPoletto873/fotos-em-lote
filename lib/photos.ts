@@ -1,7 +1,11 @@
 export type FoundImage = { url: string; alt: string; fallback?: string };
 
+export type Album = { id: string; title: string; cover: string; images: FoundImage[] };
+
 export type Photo = {
   id: string;
+  /** Vazio quando a foto está solta na página. */
+  album: string;
   n: number;
   url: string;
   fallback?: string;
@@ -15,7 +19,7 @@ export type Photo = {
   h: number;
 };
 
-export type ScanResult = { url: string; title: string; images: FoundImage[]; pages: string[] };
+export type ScanResult = { url: string; title: string; images: FoundImage[]; pages: string[]; thin?: boolean; albums?: Album[]; more?: boolean };
 export type Format = 'original' | 'jpg' | 'png';
 export type Delivery = 'zip' | 'files';
 export type Progress = { done: number; total: number; bytes: number };
@@ -34,13 +38,13 @@ export function normalizeUrl(raw: string): string | null {
   }
 }
 
-export async function scan(url: string, signal?: AbortSignal): Promise<ScanResult> {
+export async function scan(url: string, signal?: AbortSignal, mode: 'scan' | 'render' | 'full' = 'scan'): Promise<ScanResult> {
   let res: Response;
   try {
-    res = await fetch('/api/scan', {
+    res = await fetch(mode === 'scan' ? '/api/scan' : '/api/render', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ url }),
+      body: JSON.stringify({ url, full: mode === 'full' }),
       signal,
     });
   } catch (err) {
@@ -55,16 +59,19 @@ export async function scan(url: string, signal?: AbortSignal): Promise<ScanResul
 export const proxied = (p: Pick<Photo, 'url' | 'page'>) =>
   `/api/image?u=${encodeURIComponent(p.url)}&r=${encodeURIComponent(p.page)}`;
 
-export function makePhoto(img: FoundImage, page: string, n: number): Photo {
-  const path = new URL(img.url).pathname;
-  let base = path.split('/').filter(Boolean).pop() ?? 'foto';
+export function makePhoto(img: FoundImage, page: string, n: number, album?: { id: string; title: string; pos: number }): Photo {
+  let path = new URL(img.url).pathname;
   try {
-    base = decodeURIComponent(base);
+    path = decodeURIComponent(path);
   } catch {}
+  const base = path.split('/').filter(Boolean).pop() ?? 'foto';
   const m = base.match(/^(.*)\.(jpe?g|jfif|png|webp|avif|gif|svg|bmp|ico|tiff?)$/i);
   const ext = (m?.[2] ?? '').toLowerCase().replace(/^(jpeg|jfif)$/, 'jpg');
-  const name = (m?.[1] ?? base).replace(/[\\/:*?"<>|\x00-\x1f]+/g, '-').replace(/^\.+/, '').trim().slice(0, 90) || 'foto';
-  return { id: img.url, n, url: img.url, fallback: img.fallback, alt: img.alt, page, name, ext, status: 'wait', src: img.url, w: 0, h: 0 };
+  const raw = m?.[1] ?? base;
+  // Nome só com código não diz nada: usa o do álbum, numerado.
+  const coded = /^([a-z]{1,8}[-_])?[\da-f-]{16,}$/i.test(raw);
+  const name = (album && coded ? `${album.title.slice(0, 80)} ${String(album.pos).padStart(3, '0')}` : raw).replace(/[\\/:*?"<>|\x00-\x1f]+/g, '-').replace(/^\.+/, '').trim().slice(0, 90) || 'foto';
+  return { id: album ? `${album.id}|${img.url}` : img.url, album: album?.id ?? '', n, url: img.url, fallback: img.fallback, alt: img.alt, page, name, ext, status: 'wait', src: img.url, w: 0, h: 0 };
 }
 
 /** Descobre o tamanho real e se a imagem abre direto ou só passando pelo servidor. */

@@ -49,7 +49,7 @@ export async function POST(req: Request) {
       }),
     );
 
-    return Response.json({ url: url.href, title: found.title, images: set.list(), pages: found.pages });
+    return Response.json({ url: url.href, title: found.title, images: set.list(), pages: found.pages, thin: found.thin });
   } catch (err) {
     const e = toUserError(err);
     return Response.json({ error: e.message, code: e.code }, { status: e.status });

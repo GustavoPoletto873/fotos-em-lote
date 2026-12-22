@@ -164,6 +164,26 @@ progress::-moz-progress-bar { background: var(--pencil); }
 .empty h2 { font-size: 1.5rem; line-height: 1.15; }
 .empty p { color: var(--soft); }
 
+/* álbuns */
+.intro-more { display: flex; gap: 8px; flex-wrap: wrap; }
+.back { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; margin: 0 0 6px -4px; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
+.notice { padding: 0 0 14px; font-weight: 600; max-width: 75ch; }
+.albums-head { display: flex; align-items: center; justify-content: space-between; gap: 10px 24px; flex-wrap: wrap; padding: 6px 0 14px; }
+.albums-head h2 { font-size: 1.2rem; }
+.albums-head input { min-height: 44px; width: min(320px, 100%); padding: 0 .9rem; border: 1px solid var(--line); border-radius: 6px; background: var(--card); }
+.albums-head input::placeholder { color: var(--soft); opacity: 1; }
+.albums { list-style: none; padding: 0; margin-bottom: 28px; display: grid; gap: 28px 20px; grid-template-columns: repeat(auto-fill, minmax(min(260px, 44%), 1fr)); }
+.album { display: grid; gap: 2px; width: 100%; text-align: left; border-radius: 4px; }
+.album-cover { display: block; background: var(--film); padding: 10px; border-radius: 4px; margin-bottom: 8px; box-shadow: 5px 5px 0 -1px var(--table), 5px 5px 0 0 var(--line); transition: transform .3s var(--ease), box-shadow .3s var(--ease); }
+.album-cover img { display: block; width: 100%; aspect-ratio: 3/2; object-fit: cover; background: #ffffff14; }
+.album b { font-weight: 680; line-height: 1.25; overflow-wrap: anywhere; }
+.album-n { color: var(--soft); font-variant-numeric: tabular-nums; display: flex; gap: 10px; }
+.album em { font-style: normal; font-weight: 650; color: var(--alert); }
+@media (hover: hover) {
+  .album:hover .album-cover { transform: translate(-3px, -3px); box-shadow: 10px 10px 0 -1px var(--table), 10px 10px 0 0 var(--soft); }
+  .album:hover b { text-decoration: underline; text-underline-offset: 3px; }
+}
+
 /* barra de download */
 .dock {
   position: fixed; z-index: 10; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%);
@@ -210,7 +230,9 @@ progress::-moz-progress-bar { background: var(--pencil); }
   .bar-big .btn, .bar-big .btn-soft { flex: 1; min-height: 50px; padding-inline: 1rem; }
   .top .brand { display: none; }
   .top .btn span { display: none; }
-  .intro .btn-soft { width: 100%; }
+  .intro-more, .intro .btn-soft { width: 100%; }
+  .albums { gap: 22px 14px; }
+  .album-cover { padding: 6px; }
   .tools { position: static; animation: none; background: none; }
   .tools-right { width: 100%; }
   .tools-right select { flex: 1 1 40%; min-width: 0; }
